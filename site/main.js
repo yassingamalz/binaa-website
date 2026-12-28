@@ -11,7 +11,7 @@
   // While a picture loads the building blocks show in its place; then it comes in softly.
   // On weak connections a picture can fail: try it again, at most three times.
   const wait = (root) => {
-    for (const img of root.querySelectorAll('img')) if (!img.complete || !img.naturalWidth) img.classList.add('wait');
+    for (const img of root.querySelectorAll('img')) if ((!img.complete || !img.naturalWidth) && !img.closest('.cut, .bit')) img.classList.add('wait');
   };
   const retry = (img) => {
     const n = +(img.dataset.try || 0) + 1;
@@ -83,14 +83,62 @@
   }
 
   // Sounds are files of the site, so they do not depend on the voices installed on the phone.
-  const tracks = {};
-  const load = (k) => { if (!tracks[k]) { tracks[k] = new Audio(`assets/sound/${k}.mp3`); tracks[k].preload = 'auto'; } return tracks[k]; };
-  const hush = () => { for (const x in tracks) tracks[x].pause(); };
-  const say = (k) => {
-    hush();
-    const s = load(k);
-    s.currentTime = 0;
-    s.play().catch(() => {});
+  // They play through Web Audio: the acts of the pictures need them at the right moment and need their loudness.
+  // If that is not possible, a plain audio element plays them.
+  const tracks = {}, playing = new Set();
+  let ctx;
+  const open = () => {
+    if (!ctx && window.AudioContext) {
+      ctx = new AudioContext();
+      try { navigator.audioSession.type = 'playback'; } catch { /* only iPhones have it: play even with the silent switch on */ }
+    }
+    if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+    return ctx;
+  };
+  addEventListener('pointerdown', open, { capture: true });
+  const load = (k) => {
+    if (tracks[k]) return tracks[k];
+    const t = tracks[k] = { url: `assets/sound/${k}.mp3` };
+    t.ready = window.AudioContext ? fetch(t.url).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+      .then((d) => new OfflineAudioContext(1, 1, 44100).decodeAudioData(d)).then((b) => {
+        t.buffer = b;
+        const d = b.getChannelData(0), n = Math.floor(b.sampleRate * .05), loud = [];
+        for (let i = 0; i < d.length; i += n) { let e = 0; const end = Math.min(i + n, d.length); for (let j = i; j < end; j++) e += d[j] * d[j]; loud.push(Math.sqrt(e / n)); }
+        const top = Math.max(...loud) || 1;
+        t.curve = loud.map((v) => v / top);
+      }).catch(() => { t.failed = true; }) : Promise.resolve();
+    return t;
+  };
+  const hush = () => { for (const stop of playing) stop(); playing.clear(); };
+  const sound = (k, after = 0, rate = 1) => { // seconds
+    const t = load(k), asked = performance.now();
+    let node, timer, off = false;
+    const stop = () => { off = true; clearTimeout(timer); if (node) { try { node.stop ? node.stop() : node.pause(); } catch { /* not started yet */ } } };
+    playing.add(stop);
+    const start = () => {
+      if (off) return;
+      const left = Math.max(0, after - (performance.now() - asked) / 1000);
+      if (t.buffer && open()) {
+        node = ctx.createBufferSource(); node.buffer = t.buffer; node.playbackRate.value = rate; node.connect(ctx.destination);
+        node.onended = () => playing.delete(stop);
+        node.start(ctx.currentTime + left);
+      } else timer = setTimeout(() => { node = new Audio(t.url); node.playbackRate = rate; node.onended = () => playing.delete(stop); node.play().catch(() => {}); }, left * 1000);
+    };
+    if (t.buffer) start(); else t.ready.then(start);
+  };
+  const say = (k) => { hush(); sound(k); };
+  const audio = {
+    sound,
+    length: (k) => (tracks[k] && tracks[k].buffer ? tracks[k].buffer.duration : 0),
+    curve: (k) => tracks[k] && tracks[k].curve,
+    // When each toot, bark or honk starts, in seconds.
+    beats: (k) => {
+      const c = audio.curve(k);
+      if (!c) return null;
+      const list = [];
+      c.forEach((v, i) => { if (v > .4 && (i === 0 || c[i - 1] <= .4) && (!list.length || i * .05 - list[list.length - 1] > .2)) list.push(i * .05); });
+      return list.length ? list : [0];
+    },
   };
   const shuffle = (list) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const again = (el, name) => { el.classList.remove(name); void el.offsetWidth; el.classList.add(name); };
@@ -166,9 +214,9 @@
   }
 
   // Picture games. Five groups, five games each; games.html#animals opens a group and games.html#animals-find a game.
-  // A new picture is one line: file g-<name>.webp, the word, and the question of the game «فين؟».
+  // A new picture is one line: file g-<name>.webp, the word, and the question of the game «فين؟». What it does when pressed is in acts.js.
   const board = $('#board');
-  if (board) {
+  if (board && window.acts) {
     const groups = {
       animals: { name: 'حيوانات', icon: 'lion', list: [['cat', 'قطة'], ['dog', 'كلب'], ['lion', 'أسد'], ['elephant', 'فيل'], ['monkey', 'قرد'], ['rabbit', 'أرنب'], ['cow', 'بقرة'], ['sheep', 'خروف'], ['duck', 'بطة'], ['frog', 'ضفدعة'], ['turtle', 'سلحفة']] },
       food: { name: 'أكل', icon: 'apple', list: [['apple', 'تفاحة'], ['banana', 'موزة'], ['orange', 'برتقانة'], ['strawberry', 'فراولة'], ['watermelon', 'بطيخة'], ['grapes', 'عنب'], ['carrot', 'جزرة'], ['milk', 'لبن'], ['bread', 'عيش']] },
@@ -178,10 +226,12 @@
     };
     const games = { say: 'قول معايا', find: 'فين؟', shadow: 'مين صاحب الضل؟', pairs: 'زي بعض', odd: 'مين الغريب؟' };
     const unfair = ['teddy', 'milk', 'cup']; // they fit two groups, so they are never the odd one
-    const heard = ['cat', 'dog', 'lion', 'elephant', 'cow', 'sheep', 'duck', 'frog', 'car', 'bus', 'fire', 'train', 'plane', 'tractor', 'bicycle', 'ambulance', 'boat', 'rocket'], // docs/sounds.md
-      praise = ['برافو', 'شاطرين', 'الله عليكم', 'أحسنتم', 'يا سلام'], rounds = 5;
+    const praise = ['برافو', 'شاطرين', 'الله عليكم', 'أحسنتم', 'يا سلام'], rounds = 5;
     const pic = (i) => `<img src="assets/img/g-${i}.webp" alt="">`;
-    let group = 'animals', game = 'say', timer;
+    let group = 'animals', game = 'say', timer, actor;
+    const leave = () => { clearTimeout(timer); hush(); if (actor) actor.stop(); actor = null; };
+    const prepare = (i) => { acts.ready(i); acts.needs(i).forEach(load); };
+    const tips = { food: 'دوسوا على الصورة وكلوها، قطمة قطمة', moves: 'دوسوا على الصورة، وبعدها اعملوا الحركة مع بعض' };
     const finish = () => {
       board.innerHTML = `<div class="won" role="status"><img src="assets/img/boy-cheer.webp" alt=""><div><p class="ask">خلصتوا اللعبة، برافو عليكم</p><div class="actions"><button class="btn" type="button" id="more">نلعب تاني</button></div></div></div>`;
       $('#more').addEventListener('click', play);
@@ -193,16 +243,17 @@
       const big = $('#big');
       const show = () => {
         const [i, word] = list[n];
-        big.innerHTML = `${pic(i)}<b>${word}</b>`;
-        board.querySelector('.tip').textContent = heard.includes(i) ? 'دوسوا على الصورة تسمعوا الصوت، وقلدوه'
-          : group === 'moves' ? 'اعملي الحركة وقولي الكلمة، واستني طفلك يقلدك' : 'قولي الكلمة، واستني طفلك يقولها معاكي';
+        leave(); prepare(i);
+        big.innerHTML = `<span class="scene"></span><b>${word}</b>`;
+        actor = acts.mount(big.firstChild, i, audio);
+        board.querySelector('.tip').textContent = tips[group] || 'دوسوا على الصورة وشوفوا هتعمل إيه، وقلدوها';
+        prepare(list[(n + 1) % list.length][0]);
       };
       board.onclick = (e) => {
         const b = e.target.closest('button');
         if (!b) return;
-        if (b.dataset.by) { hush(); n = (n + +b.dataset.by + list.length) % list.length; show(); again(big, 'in'); return; }
-        again(big, 'on');
-        if (heard.includes(list[n][0])) say(list[n][0]);
+        if (b.dataset.by) { n = (n + +b.dataset.by + list.length) % list.length; show(); again(big, 'in'); return; }
+        actor.play();
       };
       show();
     };
@@ -220,6 +271,7 @@
         board.innerHTML = `<div class="stars" role="img" aria-label="${n} من ${rounds}">${stars}</div><p class="ask" role="status">${ask}</p>${game === 'shadow' ? `<div class="shade">${pic(right[0])}</div>` : ''}
           <div class="picks" data-n="${rest.length + 1}">${shuffle([right, ...rest]).map(([i, t]) => `<button type="button" data-i="${i}" aria-label="${t}">${pic(i)}<b>${t}</b></button>`).join('')}</div>`;
         let done = false;
+        prepare(right[0]);
         board.onclick = (e) => {
           const b = e.target.closest('.picks button');
           if (!b || done) return;
@@ -227,8 +279,12 @@
           done = true; b.classList.add('ok'); board.classList.add('told');
           board.querySelector('.ask').textContent = `${praise[n % praise.length]}، ${right[1]}`;
           board.querySelectorAll('.stars i')[n++].classList.add('lit');
-          if (heard.includes(right[0])) say(right[0]);
-          timer = setTimeout(() => { board.classList.remove('told'); next(); }, 2200);
+          // The right picture does its act as a prize.
+          const scene = document.createElement('span');
+          scene.className = 'scene'; b.querySelector('img').replaceWith(scene);
+          actor = acts.mount(scene, right[0], audio);
+          const ms = actor.play();
+          timer = setTimeout(() => { leave(); board.classList.remove('told'); next(); }, Math.max(2200, ms + 400));
         };
       };
       next();
@@ -239,8 +295,7 @@
       $('#match').textContent = 'دوّروا على صورتين زي بعض';
     };
     const play = () => {
-      clearTimeout(timer); hush();
-      for (const [i] of groups[group].list) if (heard.includes(i)) load(i);
+      leave();
       board.onclick = null; board.classList.remove('told');
       for (const b of $('#branch').children) b.setAttribute('aria-pressed', b.dataset.k === group);
       for (const b of $('#modes').children) b.setAttribute('aria-pressed', b.dataset.k === game);
