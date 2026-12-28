@@ -320,6 +320,6 @@ body:has(#booking) .wa-float,body:has(#board) .wa-float{display:none}
 
 /* sticker catalogue in the store */
 .sheets .wrap>div:not(.actions){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px;margin-top:32px}
-.sheets .wrap>div>a:not(.btn){text-decoration:none;text-align:center;border:3px solid var(--blush);border-radius:16px 48px;overflow:hidden;background:#fff}
-.sheets b{display:block;padding:8px 12px 14px;font:800 20px/1.5 Baloo,Cairo,sans-serif;background:var(--blush)}
+.sheets article{border-radius:16px 48px;overflow:hidden;background:var(--blush);padding:20px 22px 24px}
+.sheets h3{font:800 24px/1.5 Baloo,Cairo,sans-serif;margin:0;color:var(--purple)}.sheets article p{font-size:16px;line-height:1.7}
 @media(max-width:960px){.sheets .wrap>div:not(.actions){grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
