@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>احجزي ميعاد في مركز بناء</title>
+<meta name="description" content="احجزي ميعاد في مركز بناء للتخاطب وتنمية المهارات في حدائق المعادي. كل يوم ما عدا الجمعة.">
+<meta name="theme-color" content="#5b0670">
+<link rel="canonical" href="https://binaacenter.online/booking.html">
+<meta property="og:title" content="احجزي ميعاد في مركز بناء">
+<meta property="og:description" content="احنا بنبني مع بعض">
+<meta property="og:url" content="https://binaacenter.online/booking.html">
+<meta property="og:image" content="https://binaacenter.online/assets/img/share.jpg">
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="preload" href="assets/fonts/baloo-bhaijaan-2-arabic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=76bd966b">
+</head>
+<body>
+<a class="skip" href="#main">انتقل للمحتوى</a>
+<header class="top"><div class="bar">
+  <a class="brand" href="index.html" aria-label="مركز بناء، الصفحة الرئيسية"><img src="assets/img/logo.webp" width="447" height="600" alt="شعار بناء"></a>
+  <nav id="menu" aria-label="صفحات الموقع"><a href="index.html">الرئيسية</a><a href="services.html">خدماتنا</a><a href="booking.html" aria-current="page">احجزي ميعاد</a><a href="play.html">العبوا في البيت</a><a href="animals.html">المكعبات</a><a href="store.html">المتجر</a><a href="about.html">مين إحنا</a><a href="contact.html">العنوان والتواصل</a></nav>
+  <a class="btn small" href="tel:+201149799452"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 3h2.6c.5 0 .9.3 1 .8l.8 3.4c.1.4 0 .8-.3 1L8.900 10a13 13 0 0 0 5.100 5.100l1.800-1.800c.3-.3.7-.4 1-.3l3.400.8c.5.1.8.5.8 1v2.600A2.600 2.600 0 0 1 18.400 20C10.500 20 4 13.500 4 5.600A2.600 2.600 0 0 1 6.600 3z"/></svg>كلمينا</a>
+  <button class="burger" id="burger" type="button" aria-expanded="false" aria-controls="menu" aria-label="القائمة"><span></span><span></span><span></span></button>
+</div></header>
+<main id="main">
+  <section class="booking" id="booking" data-url="https://script.google.com/macros/s/AKfycbx__FUGJ2n1NRDj3ap-gBAsSNQd2BmomRgcQmtOMxXlRHFafnmmuFPvc_oxJEiYMv-a1Q/exec" data-map="https://www.google.com/maps/search/?api=1&amp;query=%D9%85%D8%B1%D9%83%D8%B2%20%D8%A8%D9%86%D8%A7%D8%A1%20%D8%AD%D8%AF%D8%A7%D8%A6%D9%82%20%D8%A7%D9%84%D9%85%D8%B9%D8%A7%D8%AF%D9%8A&amp;query_place_id=ChIJl6HHgaFHWBQRZ7CDUnqTnRY">
+    <div class="wrap">
+      <div id="intro"><h1>احجزي ميعاد</h1>
+      <p class="lead">اختاري اليوم والساعة، واكتبي اسمك ورقم موبايلك. مدة الميعاد نص ساعة.</p></div>
+      <p class="state" id="state" role="status">بنشوف المواعيد الفاضية…</p>
+      <form id="book" hidden>
+        <h2 id="day-title">اليوم</h2>
+        <div class="days" id="days" role="group" aria-labelledby="day-title"></div>
+        <h2 id="hour-title">الساعة</h2>
+        <div class="hours" id="hours" role="group" aria-labelledby="hour-title"></div>
+        <h2>بياناتك</h2>
+        <div class="fields">
+          <label>اسم ولي الأمر<input name="name" autocomplete="name" required minlength="2" maxlength="60"></label>
+          <label>رقم الموبايل<input name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" required maxlength="20"></label>
+          <label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+        </div>
+        <label class="agree"><input name="consent" type="checkbox" required><span>موافقة إن مركز بناء يحفظ اسمي ورقمي عشان الحجز والتواصل معايا بخصوصه.</span></label>
+        <p class="note">من فضلك ما تكتبيش اسم الطفل ولا أي تفاصيل عن حالته هنا. هنتكلم عنها في المركز.</p>
+        <p class="error" id="error" role="alert"></p>
+        <button class="btn plum" id="send">أكّدي الحجز</button>
+      </form>
+      <div class="booked" id="booked" tabindex="-1" hidden></div>
+      <div class="help">
+        <p>لو عايزة تغيّري الميعاد أو تلغيه، كلمينا.</p>
+        <div class="actions"><a class="btn ghost" href="tel:+201149799452">اتصلي <bdi dir="ltr">01149799452</bdi></a><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/201149799452">واتساب</a></div>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    <img src="assets/img/logo.webp" width="447" height="600" alt="شعار بناء" loading="lazy">
+    <div class="foot-id"><b>مركز بناء للتخاطب وتنمية المهارات</b><span>105 شارع مصر حلوان الزراعي، حدائق المعادي</span><span>مواعيدنا: كل يوم ما عدا الجمعة، من&nbsp;3&nbsp;العصر لـ&nbsp;10&nbsp;بالليل، بحجز ميعاد مسبق</span><a href="tel:+201149799452"><bdi dir="ltr">01149799452</bdi></a></div>
+    <nav aria-label="حسابات بناء"><a href="https://www.tiktok.com/@binaacenter" target="_blank" rel="noopener" aria-label="تيك توك"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.6 5.8a4.3 4.3 0 0 1-1-2.8h-3.4v13.4a2.6 2.6 0 1 1-1.8-2.5v-3.5a6 6 0 1 0 5.2 6V9.6a7.6 7.6 0 0 0 4.4 1.4V7.6a4.3 4.3 0 0 1-3.4-1.8z"/></svg></a><a href="https://www.facebook.com/binaaa.center" target="_blank" rel="noopener" aria-label="فيسبوك"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.6 21v-8.2h2.8l.4-3.2h-3.2V7.5c0-.9.3-1.6 1.6-1.6h1.7V3.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.1 1.5-4.1 4.2v2.4H7.5v3.2h2.8V21z"/></svg></a><a href="https://www.instagram.com/binaacenter" target="_blank" rel="noopener" aria-label="إنستجرام"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8 3h8a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5zm0 2a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3V8a3 3 0 0 0-3-3zm4 2.6a4.4 4.4 0 1 1 0 8.8 4.4 4.4 0 0 1 0-8.8zm0 2a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8zM16.9 6a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2z"/></svg></a><a href="https://www.youtube.com/@binaacenter" target="_blank" rel="noopener" aria-label="يوتيوب"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M6 5h12a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4zm4 3.800v6.400l5.600-3.200z"/></svg></a></nav>
+  </div>
+</footer>
+<a class="wa-float" target="_blank" rel="noopener" href="https://wa.me/201149799452?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D9%85%D9%85%D9%83%D9%86%20%D8%A3%D8%B3%D8%AA%D9%81%D8%B3%D8%B1%20%D8%B9%D9%86%20%D8%AE%D8%AF%D9%85%D8%A7%D8%AA%20%D9%85%D8%B1%D9%83%D8%B2%20%D8%A8%D9%86%D8%A7%D8%A1%D8%9F" aria-label="كلمينا على واتساب"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 2a10 10 0 0 0-8.600 15.100L2 22l5-1.300A10 10 0 1 0 12 2zm0 2a8 8 0 1 1-4.100 14.900l-.4-.2-2.700.7.7-2.600-.2-.4A8 8 0 0 1 12 4zM8.700 7.500c-.2 0-.5.1-.8.4-.3.300-1 1-1 2.300s1 2.700 1.100 2.900c.2.200 2 3.100 4.900 4.200 2.400.9 2.900.8 3.400.7.500 0 1.700-.7 1.900-1.300.2-.7.2-1.200.2-1.300-.1-.2-.3-.2-.6-.4l-1.900-.9c-.3-.1-.5-.1-.7.200l-.8 1c-.2.200-.3.200-.6.100-.3-.2-1.200-.4-2.300-1.400-.8-.8-1.400-1.700-1.600-2-.2-.3 0-.4.100-.6l.5-.5.300-.5v-.5l-.9-2.100c-.2-.5-.5-.3-.7-.3z"/></svg></a>
+<script src="main.js?v=c654251b"></script>
+</body>
+</html>
