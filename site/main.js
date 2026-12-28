@@ -85,12 +85,14 @@
   // Sounds are files of the site, so they do not depend on the voices installed on the phone.
   const tracks = {};
   const load = (k) => { if (!tracks[k]) { tracks[k] = new Audio(`assets/sound/${k}.mp3`); tracks[k].preload = 'auto'; } return tracks[k]; };
+  const hush = () => { for (const x in tracks) tracks[x].pause(); };
   const say = (k) => {
-    for (const x in tracks) tracks[x].pause();
+    hush();
     const s = load(k);
     s.currentTime = 0;
     s.play().catch(() => {});
   };
+  const shuffle = (list) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const again = (el, name) => { el.classList.remove(name); void el.offsetWidth; el.classList.add(name); };
   for (const b of document.querySelectorAll('.sounds button')) { load(b.dataset.c); b.addEventListener('click', () => { again(b, 'on'); say(b.dataset.c); }); }
 
@@ -134,18 +136,13 @@
     for (const k of keys) for (const p in parts) new Image().src = `assets/img/a-${k}-${p}.webp`;
   }
 
-  // Memory: four pairs.
-  const cards = $('#cards');
-  if (cards) {
-    const found = $('#found');
+  // Memory: four pairs. Each item is [picture, name].
+  const memory = (cards, found, items, end) => {
+    const pick = shuffle(items).slice(0, 4);
     let open = [], pairs = 0;
-    const deal = () => {
-      const pick = [...skills].sort(() => Math.random() - 0.5).slice(0, 4);
-      const deck = [...pick, ...pick].sort(() => Math.random() - 0.5);
-      open = []; pairs = 0; found.textContent = '';
-      cards.innerHTML = deck.map(([i, t]) => `<button type="button" data-i="${i}" data-t="${t}" aria-label="كارت مقلوب"><img src="assets/img/w-${i}.webp" alt=""></button>`).join('');
-    };
-    cards.addEventListener('click', (e) => {
+    found.textContent = '';
+    cards.innerHTML = shuffle([...pick, ...pick]).map(([i, t]) => `<button type="button" data-i="${i}" data-t="${t}" aria-label="كارت مقلوب"><img src="assets/img/${i}.webp" alt=""></button>`).join('');
+    cards.onclick = (e) => {
       const c = e.target.closest('button');
       if (!c || c.classList.contains('up') || open.length === 2) return;
       c.classList.add('up'); c.setAttribute('aria-label', c.dataset.t); open.push(c);
@@ -155,13 +152,119 @@
       if (a.dataset.i === b.dataset.i) {
         a.classList.add('ok'); b.classList.add('ok'); open = []; pairs++;
         found.textContent = pairs === 4 ? 'لقيناهم كلهم، برافو' : `برافو، ${a.dataset.t}`;
+        if (pairs === 4 && end) end();
       } else setTimeout(() => {
         for (const x of [a, b]) { x.classList.remove('up'); x.setAttribute('aria-label', 'كارت مقلوب'); }
         if (open[0] === a) open = [];
       }, 1100);
-    });
+    };
+  };
+  if ($('#cards')) {
+    const deal = () => memory($('#cards'), $('#found'), skills.map(([i, t]) => [`w-${i}`, t]));
     $('#again').addEventListener('click', deal);
     deal();
+  }
+
+  // Picture games. Five groups, five games each; games.html#animals opens a group and games.html#animals-find a game.
+  // A new picture is one line: file g-<name>.webp, the word, and the question of the game «فين؟».
+  const board = $('#board');
+  if (board) {
+    const groups = {
+      animals: { name: 'حيوانات', icon: 'lion', list: [['cat', 'قطة'], ['dog', 'كلب'], ['lion', 'أسد'], ['elephant', 'فيل'], ['monkey', 'قرد'], ['rabbit', 'أرنب'], ['cow', 'بقرة'], ['sheep', 'خروف'], ['duck', 'بطة'], ['frog', 'ضفدعة'], ['turtle', 'سلحفة']] },
+      food: { name: 'أكل', icon: 'apple', list: [['apple', 'تفاحة'], ['banana', 'موزة'], ['orange', 'برتقانة'], ['strawberry', 'فراولة'], ['watermelon', 'بطيخة'], ['grapes', 'عنب'], ['carrot', 'جزرة'], ['milk', 'لبن'], ['bread', 'عيش']] },
+      things: { name: 'حاجتي', icon: 'teddy', list: [['cup', 'كوباية'], ['spoon', 'معلقة'], ['shoe', 'جزمة'], ['bag', 'شنطة'], ['toothbrush', 'فرشة سنان', 'فين فرشة السنان؟'], ['soap', 'صابونة'], ['teddy', 'دبدوب'], ['umbrella', 'شمسية'], ['key', 'مفتاح']] },
+      rides: { name: 'مواصلات', icon: 'train', list: [['car', 'عربية'], ['bus', 'أتوبيس'], ['fire', 'مطافي'], ['train', 'قطر'], ['plane', 'طيارة'], ['tractor', 'جرار'], ['bicycle', 'عجلة'], ['ambulance', 'إسعاف'], ['boat', 'مركب'], ['rocket', 'صاروخ']] },
+      moves: { name: 'حركات', icon: 'k-ball', list: [['k-eat', 'باكل', 'مين بياكل؟'], ['k-bubbles', 'بنفخ', 'مين بينفخ؟'], ['k-ball', 'بشوط', 'مين بيشوط الكورة؟'], ['k-hug', 'بحضن', 'مين بيحضن الدبدوب؟'], ['k-listen', 'بسمع', 'مين بيسمع؟'], ['k-read', 'بقرا', 'مين بيقرا؟'], ['k-teeth', 'بغسل سناني', 'مين بيغسل سنانه؟'], ['k-kiss', 'بوسة', 'مين بيبعت بوسة؟']] },
+    };
+    const games = { say: 'قول معايا', find: 'فين؟', shadow: 'مين صاحب الضل؟', pairs: 'زي بعض', odd: 'مين الغريب؟' };
+    const unfair = ['teddy', 'milk', 'cup']; // they fit two groups, so they are never the odd one
+    const heard = ['cat', 'dog', 'lion', 'elephant', 'cow', 'sheep', 'duck', 'frog', 'car', 'bus', 'fire', 'train', 'plane', 'tractor', 'bicycle', 'ambulance', 'boat', 'rocket'], // docs/sounds.md
+      praise = ['برافو', 'شاطرين', 'الله عليكم', 'أحسنتم', 'يا سلام'], rounds = 5;
+    const pic = (i) => `<img src="assets/img/g-${i}.webp" alt="">`;
+    let group = 'animals', game = 'say', timer;
+    const finish = () => {
+      board.innerHTML = `<div class="won" role="status"><img src="assets/img/boy-cheer.webp" alt=""><div><p class="ask">خلصتوا اللعبة، برافو عليكم</p><div class="actions"><button class="btn" type="button" id="more">نلعب تاني</button></div></div></div>`;
+      $('#more').addEventListener('click', play);
+    };
+    const saying = () => {
+      const list = groups[group].list;
+      let n = 0;
+      board.innerHTML = `<div class="card"><button type="button" class="step" data-by="-1" aria-label="اللي قبلها">›</button><button type="button" class="big" id="big"></button><button type="button" class="step" data-by="1" aria-label="اللي بعدها">‹</button></div><p class="tip"></p>`;
+      const big = $('#big');
+      const show = () => {
+        const [i, word] = list[n];
+        big.innerHTML = `${pic(i)}<b>${word}</b>`;
+        board.querySelector('.tip').textContent = heard.includes(i) ? 'دوسوا على الصورة تسمعوا الصوت، وقلدوه'
+          : group === 'moves' ? 'اعملي الحركة وقولي الكلمة، واستني طفلك يقلدك' : 'قولي الكلمة، واستني طفلك يقولها معاكي';
+      };
+      board.onclick = (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.dataset.by) { hush(); n = (n + +b.dataset.by + list.length) % list.length; show(); again(big, 'in'); return; }
+        again(big, 'on');
+        if (heard.includes(list[n][0])) say(list[n][0]);
+      };
+      show();
+    };
+    // Choosing games: one question, a few pictures, five rounds. A wrong answer only wiggles, so the child tries again.
+    const choosing = () => {
+      const list = groups[group].list, turns = shuffle(list).slice(0, rounds);
+      const others = Object.keys(groups).filter((k) => k !== group && k !== 'moves').flatMap((k) => groups[k].list).filter(([i]) => !unfair.includes(i));
+      let n = 0;
+      const next = () => {
+        if (n === rounds) return finish();
+        const right = game === 'odd' ? shuffle(others)[0] : turns[n];
+        const rest = shuffle(list.filter((x) => x !== right)).slice(0, game === 'odd' ? 3 : 2);
+        const ask = game === 'find' ? right[2] || `فين ال${right[1]}؟` : game === 'shadow' ? 'مين صاحب الضل ده؟' : 'مين الغريب هنا؟';
+        const stars = Array.from({ length: rounds }, (_, k) => `<i class="${k < n ? 'lit' : ''}"></i>`).join('');
+        board.innerHTML = `<div class="stars" role="img" aria-label="${n} من ${rounds}">${stars}</div><p class="ask" role="status">${ask}</p>${game === 'shadow' ? `<div class="shade">${pic(right[0])}</div>` : ''}
+          <div class="picks" data-n="${rest.length + 1}">${shuffle([right, ...rest]).map(([i, t]) => `<button type="button" data-i="${i}" aria-label="${t}">${pic(i)}<b>${t}</b></button>`).join('')}</div>`;
+        let done = false;
+        board.onclick = (e) => {
+          const b = e.target.closest('.picks button');
+          if (!b || done) return;
+          if (b.dataset.i !== right[0]) { again(b, 'no'); board.querySelector('.ask').textContent = `${ask} جرّبوا تاني`; return; }
+          done = true; b.classList.add('ok'); board.classList.add('told');
+          board.querySelector('.ask').textContent = `${praise[n % praise.length]}، ${right[1]}`;
+          board.querySelectorAll('.stars i')[n++].classList.add('lit');
+          if (heard.includes(right[0])) say(right[0]);
+          timer = setTimeout(() => { board.classList.remove('told'); next(); }, 2200);
+        };
+      };
+      next();
+    };
+    const pairing = () => {
+      board.innerHTML = '<p class="ask" id="match" role="status"></p><div class="cards"></div>';
+      memory(board.querySelector('.cards'), $('#match'), groups[group].list.map(([i, t]) => [`g-${i}`, t]), () => { timer = setTimeout(finish, 1800); });
+      $('#match').textContent = 'دوّروا على صورتين زي بعض';
+    };
+    const play = () => {
+      clearTimeout(timer); hush();
+      for (const [i] of groups[group].list) if (heard.includes(i)) load(i);
+      board.onclick = null; board.classList.remove('told');
+      for (const b of $('#branch').children) b.setAttribute('aria-pressed', b.dataset.k === group);
+      for (const b of $('#modes').children) b.setAttribute('aria-pressed', b.dataset.k === game);
+      ({ say: saying, pairs: pairing }[game] || choosing)();
+    };
+    const go = () => {
+      const [g, m] = location.hash.slice(1).split('-');
+      if (groups[g]) { group = g; game = games[m] ? m : 'say'; }
+      play();
+    };
+    $('#branch').innerHTML = Object.entries(groups).map(([k, g]) => `<button type="button" data-k="${k}">${pic(g.icon)}<b>${g.name}</b></button>`).join('');
+    $('#modes').innerHTML = Object.entries(games).map(([k, t]) => `<button type="button" data-k="${k}">${t}</button>`).join('');
+    const choose = (box, set) => $(box).addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      set(b.dataset.k);
+      history.replaceState(null, '', `#${group}-${game}`);
+      play();
+    });
+    choose('#branch', (k) => { group = k; });
+    choose('#modes', (k) => { game = k; });
+    $('#modes').addEventListener('click', () => $('#modes').scrollIntoView({ block: 'start' })); // the whole game fits under the menu
+    addEventListener('hashchange', go);
+    go();
   }
 
   // Store. A toy with price: null shows as coming soon. Set a price in Egyptian pounds and it can be ordered on WhatsApp.
