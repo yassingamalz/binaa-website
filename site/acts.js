@@ -1,8 +1,10 @@
 // What each picture does when it is pressed: the boy kicks the ball, the apple is bitten, the train says toot toot.
 // The moving parts are x-<picture>-<part>.webp, cut by docs/stickers/layers.py. 1em = 1% of the height of the picture, so that
-// an act looks the same on every screen. Sounds: docs/sounds.md. Points (x, y) are percentages of the picture.
+// an act looks the same on every screen. The children, the motorcycle and the helicopter are films: f-<picture>.webp holds the frames, eight in
+// a row, and site/films.js their times; docs/stickers/film.py draws both. Sounds: docs/sounds.md. Points (x, y) are percentages of the picture.
 {
   const src = (f) => `assets/img/${f}.webp`;
+  const films = window.films || {};
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const pose = (x = 0, y = 0, r = 0, sx = 1, sy = sx) => ({ transform: `translate(${x}em,${y}em) rotate(${r}deg) scale(${sx},${sy})` });
 
@@ -20,13 +22,7 @@
     frog: { parts: [['head', 51, 53]], mouth: [57, 35, 21, 12] },
     turtle: { parts: [['head', 68, 47]], mouth: [77, 34, 12, 8] },
     teddy: { parts: [['head', 52, 53]] },
-    'k-ball': { parts: [['ball', 89, 60], ['leg', 42, 56]] },
-    'k-eat': { parts: [['arm', 85, 40]] },
-    'k-teeth': { parts: [['arm', 10, 37]] },
-    'k-kiss': { parts: [['arm', 30, 43]] },
-    'k-hug': { parts: [['bear', 75, 36]] },
-    'k-bubbles': { parts: [] },
-    'k-read': { parts: [['book', 53, 60]], whole: 1 },
+    'k-ball': { parts: [['ball', 89, 60]] },
     fire: { parts: [['ladder', 84, 28]] },
     plane: { parts: [['prop', 17, 51.5]] },
     rocket: { parts: [['flame', 34, 66, 1]] },
@@ -41,15 +37,19 @@
     : '<rect x="6" y="56" width="88" height="70" rx="17" fill="#7b0192"/><rect x="13" y="62" width="74" height="24" rx="12" fill="#a53cc0" opacity=".6"/><circle cx="50" cy="86" r="10" fill="#33003f"/><path d="M50 88l7 23H43z" fill="#33003f"/>'}</svg>`;
   const smile = '<svg viewBox="0 0 200 110"><path d="M6 14Q100-8 194 14 184 106 100 106 16 106 6 14z" fill="#7a1420"/><path d="M50 100q50-36 100 0-22 8-50 8t-50-8z" fill="#f2777c"/><path d="M14 17Q100-2 186 17q-2 26-12 34-74-14-148 0-10-8-12-34z" fill="#fffdf6"/><path d="M45 12v35M74 9v35M100 8v35M126 9v35M155 12v35" stroke="#e3dccd" stroke-width="2.5"/><path d="M6 14Q100-8 194 14 184 106 100 106 16 106 6 14z" fill="none" stroke="#f08a9b" stroke-width="7" stroke-linejoin="round"/></svg>';
 
+  // The frames of a film; under them the lower part of the still picture, which does not move.
+  const rows = (f) => Math.ceil(f.n / (f.cols || 8));
+  const strip = (name, f) => `${f.low < 100 ? `<img class="still" src="${src(`g-${name}`)}" alt="" style="position:absolute;inset:0;clip-path:inset(${f.low - .4}% 0 0 0)">` : ''}<span class="film" style="left:${f.box[0]}%;top:${f.box[1]}%;width:${f.box[2]}%;height:${f.box[3]}%"><img src="${src(`f-${name}`)}" alt="" style="width:${(f.cols || 8) * 100}%;height:${rows(f) * 100}%"></span>`;
+
   // One picture on the page. `play` runs its act and says how long it takes.
   const mount = (box, name, audio) => {
-    const plan = parts[name], root = document.createElement('span');
+    const plan = parts[name], film = films[name], root = document.createElement('span');
     const layer = ([p, x, y, back]) => {
       const img = `<img src="${src(`x-${name}-${p}`)}" alt="">`, m = p === 'head' && plan.mouth;
       return `<span class="part" data-p="${p}" style="transform-origin:${x}% ${y}%${back ? '' : ';z-index:2'}">${img}${m ? `<img class="mouth" src="${src(`x-${name}-head`)}" alt="" style="transform-origin:${m[0]}% ${m[1] - m[3] * .55}%;--m:radial-gradient(${m[2]}% ${m[3]}% at ${m[0]}% ${m[1]}%,#000 62%,transparent)">` : ''}</span>`;
     };
     root.className = 'act';
-    root.innerHTML = `<span class="body"><img class="full" src="${src(`g-${name}`)}" alt="">${plan ? `<span class="cut">${plan.parts.map(layer).join('')}<img class="base" src="${src(plan.whole ? `g-${name}` : `x-${name}-base`)}" alt=""></span>` : ''}</span>`;
+    root.innerHTML = `<span class="body"><img class="full" src="${src(`g-${name}`)}" alt="">${plan ? `<span class="cut">${plan.parts.map(layer).join('')}${film ? '' : `<img class="base" src="${src(`x-${name}-base`)}" alt="">`}</span>` : ''}${film ? strip(name, film) : ''}</span>`;
     box.replaceChildren(root);
     const body = root.firstChild, full = root.querySelector('.full'), running = new Set(), timers = new Set(), extra = new Set();
     let busy = 0, bites = 0, gone = false;
@@ -67,7 +67,9 @@
       root, body, wide: () => full.naturalWidth / full.naturalHeight * 100,      // width of the picture in em
       part: (p) => root.querySelector(`[data-p="${p}"]`),
       to: (el, frames, ms, o = {}) => {
-        const a = el.animate(frames, { duration: ms, easing: 'ease-in-out', ...o });
+        // `each`: the easing is of every step, not of the whole, so the offsets are the real times.
+        if (o.each) { frames = frames.map((k) => ({ easing: o.each, ...k })); o = { easing: 'linear', ...o }; }
+        const { each, ...rest } = o, a = el.animate(frames, { duration: ms, easing: 'ease-in-out', ...rest });
         running.add(a); a.onfinish = () => { if (o.fill !== 'forwards') running.delete(a); if (o.gone) { el.remove(); extra.delete(el); } };
         return a;
       },
@@ -85,6 +87,15 @@
       long: (k, other = 1500) => (audio.length(k) * 1000 || other),
       curve: (k) => audio.curve(k),
       beats: (k, other = [0]) => audio.beats(k) || other,
+    };
+    // Runs the film and says how long it is; the pictures of a ride turn as long as `ms`.
+    s.film = (ms, after = 0) => {
+      const cols = film.cols || 8, once = film.seq.reduce((n, x) => n + x[1], 0), all = ms || once, keys = [];
+      const place = (i) => `translate(${-(i % cols) / cols * 100}%,${-Math.floor(i / cols) / rows(film) * 100}%)`;
+      for (let t = 0; t < once; ) for (const [i, d] of film.seq) { keys.push({ transform: place(i), offset: t / once, easing: 'steps(1,end)' }); t += d; }
+      keys.push({ ...keys[ms ? 0 : keys.length - 1], offset: 1 });
+      s.to(root.querySelector('.film img'), keys, once, { delay: after, easing: 'linear', iterations: Math.max(1, Math.round(all / once)) });
+      return all;
     };
     // The mouth follows the loudness of the sound; without the sound data it just opens and closes.
     s.talk = (k, after = 0, wide = .5) => {
@@ -126,7 +137,7 @@
         const act = table[name];
         if (!act) return 0;
         if (still.matches) { const k = quiet[name] || (needs[name] ? '' : name); if (k) audio.sound(k, 0, 1); return 1200; }
-        const cut = [...root.querySelectorAll('.cut img')];
+        const cut = [...root.querySelectorAll('.cut img, .film img')];
         if (cut.length && cut.every((i) => i.complete && i.naturalWidth)) root.classList.add('live');      // parts not here yet: only the whole picture moves
         const ms = act(s, bites++) || 1500;
         busy = performance.now() + ms;
@@ -171,6 +182,17 @@
   const foam = (s, x, y, n, after = 0) => { for (let k = 0; k < n; k++) s.bit('bubble', '', x + (k * 37 % 22) - 11, y, 4 + k * 5 % 6, [{ ...pose(0, 0, 0, .2), opacity: 1 }, { ...pose((k % 3 - 1) * 7, -9 - k % 4 * 3, 0, 1), opacity: 1, offset: .6 }, { ...pose((k % 3 - 1) * 10, -20, 0, 1.3), opacity: 0 }], 1000, { after: after + k * 130 }); };
   const beside = (s, name, x, y, size, frames, ms, o) => s.bit('', `<img src="${src(`g-${name}`)}" alt="">`, x, y, size, frames, ms, o);
 
+  // Food comes to the mouth (x, y) with one end first and gets shorter with every bite, while the mouth chews. `edge`: the end it is
+  // eaten from; `long`: how long it is, and (ux, uy) the way it points away from the mouth.
+  const munch = (s, name, x, y, size, after, { edge, long, turn, ux, uy, from: [fx, fy] }) => {
+    const m = s.root.querySelector('.mouth'), at = (left, o) => {
+      const d = long * (.5 - left) - 1.5, cut = left ? left * 100 : -20;
+      return { ...pose(ux * d, uy * d, turn), clipPath: edge === 'left' ? `inset(-20% -20% -20% ${cut}%)` : `inset(-20% -20% ${cut}% -20%)`, opacity: 1, ...o };
+    };
+    beside(s, name, x, y, size, [{ ...at(0), ...pose(fx, fy, turn + 40), easing: 'ease-out' }, at(0, { offset: .3 }), at(.3, { offset: .32 }), at(.3, { offset: .48 }), at(.56, { offset: .5 }), at(.56, { offset: .66 }), at(.8, { offset: .68 }), at(.8, { offset: .84 }), at(1.1, { offset: .87 }), at(1.1)], 1450, { after, css: 'z-index:4' });
+    for (const k of [.3, .48, .66, .84]) s.sound('crunch', after + 1450 * k, 1.1);
+    if (m) s.to(m, [1, .5, 1, .5, 1, .5, 1, .5, 1].map((v) => ({ transform: `scale(1,${v})` })), 1040, { delay: after + 435, easing: 'linear' });
+  };
   const table = {
     // Animals: the mouth follows the voice.
     cat: (s) => { const ms = speak(s, 'cat', 'مياو مياو', .55); swing(s, 'tail', 14, 900, Math.ceil(ms / 900)); nod(s, [{ rotate: '0deg' }, { rotate: '-7deg', offset: .25 }, { rotate: '6deg', offset: .7 }, { rotate: '0deg' }], ms); return ms; },
@@ -194,15 +216,15 @@
       return long;
     },
     monkey: (s) => {
-      const ms = Math.max(speak(s, 'monkey', 'أوو أوو', .45), 2100);
+      const ms = Math.max(speak(s, 'monkey', 'أوو أوو', .45), 2600);
       swing(s, 'tail', 16, 500, Math.ceil(ms / 500));
       s.hop(20, 0, 520); s.hop(26, 540, 560);
       nod(s, [{ rotate: '0deg' }, { rotate: '9deg', offset: .25 }, { rotate: '-9deg', offset: .75 }, { rotate: '0deg' }], 700); nod(s, [{ rotate: '0deg' }, { rotate: '9deg', offset: .25 }, { rotate: '-9deg', offset: .75 }, { rotate: '0deg' }], 700, 720);
-      beside(s, 'banana', 55, 43, 26, [{ ...pose(60, -90, 200), opacity: 1 }, { ...pose(0, 3, 0), opacity: 1, offset: .7, easing: 'ease-out' }, { ...pose(0, 3, -20, .2), opacity: 1, offset: .9 }, { ...pose(0, 3, -20, .1), opacity: 0 }], 1000, { after: 1050, css: 'z-index:4' });
+      munch(s, 'banana', 57, 44, 24, 1050, { edge: 'left', long: 23, turn: 12, ux: .97, uy: -.2, from: [50, -40] });
       return ms;
     },
     rabbit: (s) => { for (let k = 0; k < 3; k++) { s.hop(24, k * 520, 500); s.sound('boing', k * 520, 1 + k * .12); } nod(s, [{ rotate: '0deg' }, { rotate: '-6deg', offset: .3 }, { rotate: '6deg', offset: .7 }, { rotate: '0deg' }], 520); s.cry('نط نط', 0, 1600);
-      beside(s, 'carrot', 66, 54, 30, [{ ...pose(70, 10, 60), opacity: 1 }, { ...pose(6, 6, 50), opacity: 1, offset: .5 }, { ...pose(2, 4, 50, .6), opacity: 1, offset: .8 }, { ...pose(0, 3, 50, .1), opacity: 0 }], 900, { after: 1600, css: 'z-index:4' }); s.sound('crunch', 2050, 1.15); return 2700; },
+      munch(s, 'carrot', 69, 56, 26, 1600, { edge: 'bottom', long: 26, turn: 75, ux: .97, uy: -.26, from: [70, 6] }); return 3250; },
     cow: (s) => { const ms = speak(s, 'cow', 'مووو', .5); swing(s, 'tail', 16, 700, Math.ceil(ms / 700)); nod(s, [{ rotate: '0deg' }, { rotate: '-8deg', offset: .3 }, { rotate: '-6deg', offset: .75 }, { rotate: '0deg' }], ms); return ms; },
     sheep: (s) => { const ms = speak(s, 'sheep', 'ماااء', .5); nod(s, [0, -5, 5, -5, 5, -4, 4, 0].map((r) => ({ rotate: `${r}deg` })), ms); s.to(s.body, [pose(0), { ...pose(0, 0, 0, 1.04, .96), offset: .5 }, pose(0)], ms); return ms; },
     duck: (s) => {
@@ -235,17 +257,21 @@
 
     // My things: each one does its job.
     cup: (s) => {
-      const water = (h) => `polygon(${15 + (100 - h) * 0}% ${h}%,${86}% ${h}%,78% 91%,23% 91%)`;
+      const water = (h) => { const a = (h - 10) / 81, l = 11 + 12 * a, r = 89 - 11 * a, m = (l + r) / 2, w = (r - l) / 2, ry = 2 + 4 * (1 - a), pt = []; for (let k = 0; k <= 12; k++) { const b = Math.PI * (1 + k / 12); pt.push(`${m + w * Math.cos(b)}% ${h + ry * Math.sin(b)}%`); } for (let k = 0; k <= 12; k++) { const b = Math.PI * k / 12; pt.push(`${50.5 + 27.5 * Math.cos(b)}% ${90 + 4 * Math.sin(b)}%`); } return `polygon(${pt.join(',')})`; };
       s.bit('stream', '', 50, 20, 7, [{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0 0)', offset: .12 }, { clipPath: 'inset(0 0 0 0)', offset: .85 }, { clipPath: 'inset(100% 0 0 0)' }], 1700, { high: 140 });
       s.bit('water', '', 50, 50, s.wide(), [{ clipPath: water(91) }, { clipPath: water(91), offset: .08 }, { clipPath: water(24), offset: .55 }, { clipPath: water(24), offset: .72 }, { clipPath: water(91), opacity: 1, offset: .95 }, { clipPath: water(91), opacity: 0 }], 3300, { high: 100 });
       s.sound('pour'); s.cry('ميّه', 0, 1500); s.sound('gulp', 2250); s.sound('gulp', 2680, 1.08); s.to(s.body, [pose(0), { ...pose(0, -4, -9), offset: .3 }, { ...pose(0, -4, -9), offset: .8 }, pose(0)], 1100, { delay: 2150 });
       return 3300;
     },
-    spoon: (s) => {
-      s.bit('', `<img src="${src('g-cup')}" alt="">`, 34, 72, 62, [{ ...pose(0, 60), opacity: 0 }, { ...pose(0, 0), opacity: 1, offset: .16 }, { ...pose(0, 0), opacity: 1, offset: .86 }, { ...pose(0, 60), opacity: 0 }], 2300, { on: s.root, css: 'z-index:5' });
-      s.to(s.body, [pose(0), { ...pose(9, -18, 180, .85), offset: .17 }, ...[.25, .35, .45, .55, .65, .75].map((o, k) => ({ ...pose(k % 2 ? 14 : 3, -8, k % 2 ? 172 : 190, .85), offset: o })), { ...pose(9, -18, 180, .85), offset: .86 }, pose(0)], 2300);
-      s.sound('spoon', 480); s.cry('تن تن', 450, 1500);
-      return 2300;
+    spoon: (s) => { // up and over into the cup, stirs, and back; the front wall of the cup is in front of the spoon
+      const come = [{ ...pose(0, 60), opacity: 0 }, { ...pose(0, 0), opacity: 1, offset: .14 }, { ...pose(0, 0), opacity: 1, offset: .88 }, { ...pose(0, 60), opacity: 0 }], cup = `<img src="${src('g-cup')}" alt="">`, wall = [];
+      for (let k = 0; k <= 12; k++) { const b = Math.PI * k / 12; wall.push(`${50 + 46 * Math.cos(b)}% ${9.5 + 7 * Math.sin(b)}%`); }
+      s.bit('', cup, 34, 72, 62, come, 2900, { on: s.root, css: 'z-index:-1' });
+      s.bit('', cup, 34, 72, 62, [{ opacity: 0 }, { opacity: 0, offset: .2 }, { opacity: .7, offset: .22 }, { opacity: .7, offset: .81 }, { opacity: 0, offset: .83 }, { opacity: 0 }], 2900, { on: s.root, css: `z-index:5;clip-path:polygon(0 9.5%,0 100%,100% 100%,100% 9.5%,${wall.join(',')})` });
+      const stir = []; for (let k = 0; k <= 24; k++) { const a = k / 24 * Math.PI * 6; stir.push({ ...pose(-6, -3 + 1.6 * Math.cos(a), 157 + 7 * Math.sin(a), .8), offset: .3 + .44 * k / 24, easing: 'linear' }); }
+      s.to(s.body, [pose(0), { ...pose(-6, -54, 157, .8), offset: .19 }, ...stir, { ...pose(-6, -54, 157, .8), offset: .84 }, pose(0)], 2900, { each: 'ease-in-out' });
+      s.sound('spoon', 850); s.sound('spoon', 1500, 1.05); s.cry('تن تن', 850, 1500);
+      return 2900;
     },
     shoe: (s) => { for (let k = 0; k < 4; k++) { s.sound('step', 40 + k * 430, k % 2 ? 1.1 : 1); s.puff(88, 92, 60 + k * 430, .2); } s.to(s.body, [pose(0), { ...pose(-4, -13, 13), offset: .5 }, { ...pose(-2, 0, 0), offset: .92 }, pose(0)], 430, { iterations: 4 }); s.cry('تك تك', 0, 1700); return 1800; },
     bag: (s) => {
@@ -272,8 +298,13 @@
       const o = { on: s.root, high: 78, css: 'z-index:-1' }, come = [{ ...pose(-20, 0), opacity: 0 }, { ...pose(0), opacity: 1, offset: .12 }];
       s.bit('', lock('bow'), -8, 96, 60, [...come, { ...pose(0), opacity: 1, offset: .56 }, { ...pose(0, -14, 0), opacity: 1, offset: .64 }, { ...pose(0, -14, 0), opacity: 1, offset: .9 }, { ...pose(-20, -14), opacity: 0 }], 2600, o);
       s.bit('', lock('box'), -8, 96, 60, [...come, { ...pose(0), opacity: 1, offset: .9 }, { ...pose(-20, 0), opacity: 0 }], 2600, o);
-      s.to(s.body, [pose(0), { ...pose(10, -10), offset: .14 }, { ...pose(-6, 7), offset: .3 }, { ...pose(-6, 7, 0, 1), offset: .38 }, { ...pose(-6, 7, 0, .45, .9), offset: .46 }, { ...pose(-6, 7, 0, 1), offset: .54 }, { ...pose(-6, 7), offset: .82 }, pose(0)], 2600);
-      s.sound('key', 700); s.cry('تك', 1050, 1200); s.at(1500, () => s.burst(star, 0, 80, 0, 6, 45, 11));
+      // The tip goes to the hole, slides in (what is inside is cut off), turns round its own length, comes out.
+      const key = (away, deep, wide, offset) => {
+        const ux = -.66, uy = .75, w = 88, cut = (n, f) => `${((44 - 41.5 - ux * deep + uy * n - ux * f) / w * 100).toFixed(1)}% ${(97.6 - uy * deep - ux * n - uy * f).toFixed(1)}%`;
+        return { transform: `translate(${-9.5 + ux * (deep - away)}em,${11 + uy * (deep - away)}em) rotate(41deg) scale(${wide},1) rotate(-41deg)`, clipPath: `polygon(${cut(-150, deep ? 0 : -60)},${cut(150, deep ? 0 : -60)},${cut(150, 250)},${cut(-150, 250)})`, offset };
+      }, home = { transform: 'translate(0em,0em) rotate(41deg) scale(1,1) rotate(-41deg)', clipPath: key(0, 0, 1, 0).clipPath };
+      s.to(s.body, [{ ...home }, key(26, 0, 1, .16), key(0, .01, 1, .27), key(0, 24, 1, .38), key(0, 24, 1, .42), key(0, 24, .3, .5), key(0, 24, .3, .7), key(0, 24, 1, .77), key(0, .01, 1, .86), { ...home }], 2600, { each: 'ease-in-out' });
+      s.sound('key', 700); s.cry('تك', 1200, 1100); s.at(1400, () => s.burst(star, 0, 80, 0, 6, 45, 11));
       return 2700;
     },
 
@@ -312,6 +343,21 @@
       s.sound('bicycle'); s.cry('ترن ترن', 0, 1600); s.rings(60, 6, 0, 3); s.drive(1, 700, 2700, 0);
       return ms;
     },
+    motorcycle: (s) => { // starts with two twists of the grip, lifts the front wheel and rides off
+      const ms = Math.max(3300, s.long('motorcycle'));
+      s.sound('motorcycle'); s.cry('فروووم فروووم', 0, 1900); s.film(ms - 350, 150); s.shake(0, 1000, .5);
+      s.body.style.transformOrigin = '20% 78%';
+      for (const t of [120, 560]) s.to(s.body, [{ rotate: '0deg' }, { rotate: '-4deg', offset: .4 }, { rotate: '0deg' }], 380, { delay: t });
+      s.to(s.body, [{ rotate: '0deg' }, { rotate: '-13deg', offset: .3 }, { rotate: '-9deg', offset: .6 }, { rotate: '0deg' }], 900, { delay: 980 });
+      s.drive(1, 1000, ms - 1000, 0); for (let k = 0; k < 9; k++) s.puff(8, 82, 100 + k * 140, .4);
+      return ms;
+    },
+    helicopter: (s) => {
+      const ms = Math.max(3600, s.long('helicopter')), far = s.wide() / 2 + 130;
+      s.sound('helicopter'); s.cry('تك تك تك تك', 0, 1800); s.film(ms); s.shake(0, 700, .4);
+      s.to(s.body, [pose(0), { ...pose(0), offset: .12 }, { ...pose(0, -16, -3), offset: .26 }, { ...pose(4, -14, 7), offset: .32, easing: 'ease-in' }, { ...pose(far, -34, 11), offset: .56, easing: 'steps(1,end)' }, { ...pose(-far, -30, 9), offset: .565, easing: 'ease-out' }, { ...pose(0, -14, -4), offset: .86 }, pose(0)], ms, { each: 'ease-in-out' });
+      return ms;
+    },
     boat: (s) => {
       s.sound('boat'); s.cry('توووت', 0, 1700); s.rings(53, 5, 0, 3);
       const wave = (c) => `<svg viewBox="0 0 240 40" preserveAspectRatio="none"><path d="M0 14q15-14 30 0t30 0 30 0 30 0 30 0 30 0 30 0 30 0V40H0z" fill="${c}"/></svg>`;
@@ -331,63 +377,72 @@
 
     // Moves: the children really do it.
     'k-ball': (s) => {
-      const ball = s.part('ball'), leg = s.part('leg'), out = Math.max(150, s.root.closest('.board').clientWidth / (parseFloat(s.root.style.fontSize) || 3) * .5 + 40), ms = 3000;
-      if (!ball || !s.root.classList.contains('live')) { s.sound('kick', 200); s.hop(10); return 900; }
-      // The ball waits on the ground, the leg goes back, kicks, and the ball flies away and comes back rolling.
-      s.to(leg, [{ rotate: '0deg' }, { rotate: '62deg', offset: .6, easing: 'cubic-bezier(.6,0,1,.6)' }, { rotate: '-14deg', offset: .8, easing: 'ease-out' }, { rotate: '0deg' }], 1000);
-      s.to(s.body, [pose(0), { ...pose(-2, 0, -4), offset: .6 }, { ...pose(2, 0, 3), offset: .8 }, pose(0)], 1000);
-      s.to(ball, [pose(0), { ...pose(2, 31.5, 60), offset: .1 }, { ...pose(2, 31.5, 60), offset: .245, easing: 'cubic-bezier(.1,.5,.6,1)' }, { ...pose(out * .55, -46, 700), offset: .4, easing: 'ease-in' }, { ...pose(out, 31, 1200), offset: .55, easing: 'linear' }, { ...pose(out, 31, 1200), offset: .66, easing: 'ease-out' }, { ...pose(2, 31.5, 60), offset: .94 }, pose(0)], ms);
-      s.sound('kick', 715); s.cry('شوووت', 640, 1300); s.burst(star, 88, 88, 700, 5, 26, 8);
+      const ball = s.part('ball'), out = Math.max(150, s.root.closest('.board').clientWidth / (parseFloat(s.root.style.fontSize) || 3) * .5 + 40), ms = s.film(), down = [-6, 31.5];
+      // The ball drops to the ground, he swings the leg and kicks it away; it rolls back and he taps it up again.
+      s.to(ball, [pose(0), { ...pose(...down, 40), offset: .1, easing: 'ease-out' }, { ...pose(-6, 27, 44), offset: .13, easing: 'ease-in' }, { ...pose(...down, 48), offset: .16 }, { ...pose(...down, 48), offset: .23, easing: 'cubic-bezier(.1,.5,.6,1)' }, { ...pose(out * .55, -46, 700), offset: .39, easing: 'ease-in' }, { ...pose(out, 31, 1200), offset: .53, easing: 'steps(1,end)' },
+        { ...pose(out, 31.5, 1200), offset: .55, easing: 'ease-out' }, { ...pose(...down, 768), offset: .775, easing: 'ease-out' }, { ...pose(-1, -14, 740), offset: .88, easing: 'ease-in' }, pose(0, 0, 720)], ms, { each: 'ease-in' });
+      s.sound('kick', 670); s.cry('شوووت', 600, 1300); s.burst(star, 84, 90, 680, 5, 26, 8);
       return ms;
     },
     'k-eat': (s) => {
-      const arm = s.part('arm');
-      const go = (t, k) => { if (arm) s.to(arm, [{ rotate: '0deg' }, { rotate: '46deg', offset: .35 }, { rotate: '46deg', offset: .5, easing: 'ease-in' }, { rotate: '-2deg', offset: .8 }, { rotate: '0deg' }], 850, { delay: t }); s.sound('crunch', t + 640, 1 + k * .08); s.to(s.body, [pose(0), { ...pose(0, 0, 2.5), offset: .5 }, pose(0)], 260, { delay: t + 620 });
-        for (let j = 0; j < 5; j++) s.bit('crumb', '', 62, 27, 1.3, [{ ...pose(0), opacity: 1 }, { ...pose((j - 2) * 3, -3, 90), opacity: 1, offset: .3 }, { ...pose((j - 2) * 5, 26, 200), opacity: 0 }], 750, { after: t + 660, css: 'background:#fff1bd;z-index:4' }); };
-      go(0, 0); go(1050, 1); s.cry('هم هم', 500, 1700);
-      return 2350;
+      const ms = s.film();
+      [150, 2200].forEach((t, k) => { s.sound('crunch', t, 1 + k * .08); for (let j = 0; j < 5; j++) s.bit('crumb', '', 62, 27, 1.2 + j % 2 * .5, [{ ...pose(0), opacity: 1 }, { ...pose((j - 2) * 2 + j % 2, -3 - j % 3, 90), opacity: 1, offset: .3 }, { ...pose((j - 2) * 4, 24 + j * 2, 200), opacity: 0 }], 700, { after: t + 20 + j * 25, css: 'background:#fff1bd;z-index:4' }); });
+      s.cry('هم هم', 500, 1500); s.cry('هم هم', 2560, 1400);
+      return ms;
     },
-    'k-teeth': (s) => { const arm = s.part('arm'); if (arm) s.to(arm, [{ translate: '0 0' }, { translate: '-3.200em .3em' }, { translate: '.6em -.2em' }], 240, { iterations: 10, direction: 'alternate' }); s.sound('teeth'); s.cry('شك شك شك', 0, 2200); for (let k = 0; k < 12; k++) s.bit('bubble', '', 48 + k * 7 % 18, 25, 2 + k % 3, [{ ...pose(0, 0, 0, .2), opacity: 1 }, { ...pose((k % 5 - 2) * 3, 2 + k % 3 * 2, 0, 1.2), opacity: 1, offset: .7 }, { ...pose((k % 5 - 2) * 4, 10, 0, 1), opacity: 0 }], 900, { after: 150 + k * 140, css: 'z-index:4' }); s.at(2300, () => s.burst(star, 54, 24, 0, 5, 18, 6)); return 3000; },
+    'k-teeth': (s) => {
+      const ms = s.film();
+      s.sound('teeth'); s.cry('شك شك شك', 0, 2100);
+      for (let k = 0; k < 8; k++) s.bit('bubble', '', 50 + k * 7 % 14, 25, 1.6 + k % 3 * .7, [{ ...pose(0, 0, 0, .2), opacity: 1 }, { ...pose((k % 5 - 2) * 2, -2 - k % 3 * 2, 0, 1), opacity: 1, offset: .5 }, { ...pose((k % 5 - 2) * 4, -8 - k % 3 * 2, 0, 1.2), opacity: 0 }], 1000, { after: 450 + k * 190, css: 'z-index:4' });
+      s.at(2600, () => { s.sound('pop', 0, 1.5); s.bit('', star, 55, 24, 5, [{ ...pose(0, 0, 0, 0), opacity: 1 }, { ...pose(0, 0, 60, 1.2), opacity: 1, offset: .4 }, { ...pose(0, 0, 120, 0), opacity: 1 }], 700, { css: 'z-index:5' }); });
+      return ms;
+    },
     'k-bubbles': (s) => {
-      s.sound('blow'); s.cry('فوووو', 0, 1500);
-      s.to(s.body, [pose(0), { ...pose(-2, 0, -3), offset: .25 }, { ...pose(2, 0, 3), offset: .5 }, { ...pose(1, 0, 2), offset: .8 }, pose(0)], 1600);
-      for (let k = 0; k < 14; k++) {
-        const far = 24 + k * 17 % 62, up = -30 + k * 23 % 52, t = 380 + k * 120;
-        s.bit('bubble', '', 59, 24, 6 + k * 7 % 11, [{ ...pose(0, 0, 0, .1), opacity: 1 }, { ...pose(far * .4, up * .2, 0, .8), offset: .25 }, { ...pose(far, up, 0, 1), opacity: 1, offset: .9 }, { ...pose(far, up, 0, 1.5), opacity: 0 }], 1700, { after: t, css: 'z-index:4', on: s.root });
-        if (k % 3 === 0) s.sound('pop', t + 1520, 1 + k * .05);
-      }
-      return 3700;
+      const ms = s.film();
+      // The bubbles of the picture fly away, then two breaths make new ones, which grow at the ring.
+      for (const [x, y, r, k] of [[92.6, 15.5, 8, 0], [80.3, 20.8, 4.6, 1], [91, 24.4, 3.3, 2], [70, 22.4, 5, 3]]) s.bit('bubble', '', x, y, r, [{ ...pose(0), opacity: 1 }, { ...pose(8 + k * 3, -9 - k * 2, 0, 1), opacity: 1, offset: .85 }, { ...pose(9 + k * 3, -10 - k * 2, 0, 1.4), opacity: 0 }], 700 + k * 170, { css: 'z-index:4' });
+      s.sound('blow', 420); s.sound('blow', 2010, 1.06); s.cry('فوووو', 420, 1200); s.cry('فوووو', 2010, 1100);
+      [560, 760, 960, 1160, 1340, 2150, 2330, 2510, 2690].forEach((t, k) => {
+        const far = 26 + k * 17 % 46, up = -26 + k * 23 % 40;
+        s.bit('bubble', '', 60, 23.7, 5.5 + k * 7 % 7, [{ ...pose(0, 0, 0, .1), opacity: 1 }, { ...pose(4, 0, 0, .8), offset: .16, easing: 'ease-out' }, { ...pose(far, up, 0, 1), opacity: 1, offset: .93 }, { ...pose(far, up, 0, 1.5), opacity: 0 }], 1450, { after: t, css: 'z-index:4', on: s.root });
+        if (k % 2 === 0) s.sound('pop', t + 1350, 1 + k * .05);
+      });
+      for (const [x, y, r, k] of [[92.6, 15.5, 8, 3], [80.3, 20.8, 4.6, 1], [91, 24.4, 3.3, 2], [70, 22.4, 5, 0]]) s.bit('bubble', '', x, y, r, [{ ...pose(60 - x, 23.7 - y, 0, .1), opacity: 1 }, { ...pose(0), opacity: 1 }], 500, { after: 3500 + k * 60, css: 'z-index:4', anim: { easing: 'ease-out' } });
+      return Math.max(ms, 4180);
     },
-    'k-hug': (s) => { const b = s.part('bear'); s.sound('squeak', 150); s.cry('حضن كبير', 0, 1800); s.to(s.body, [pose(0), { ...pose(0, 0, -4, .95, 1.01), offset: .2 }, { ...pose(0, 0, 4, .95, 1.01), offset: .5 }, { ...pose(0, 0, -3, .97, 1), offset: .8 }, pose(0)], 1900); if (b) s.to(b, [{ rotate: '0deg' }, { rotate: '-6deg', offset: .3 }, { rotate: '5deg', offset: .7 }, { rotate: '0deg' }], 950, { iterations: 2 }); for (let k = 0; k < 8; k++) s.bit('', hearts, 40 + k * 23 % 40, 20, 8 + k % 3 * 2, [{ ...pose(0, 0, 0, .2), opacity: 0 }, { ...pose((k - 3.5) * 6, -14, 0, 1), opacity: 1, offset: .4 }, { ...pose((k - 3.5) * 8, -34, 0, 1.1), opacity: 0 }], 1500, { after: 250 + k * 130, on: s.root }); return 2700; },
+    'k-hug': (s) => {
+      const ms = s.film();
+      s.sound('squeak', 200); s.cry('حضن كبير', 100, 1900);
+      for (let k = 0; k < 7; k++) { const left = k % 2; s.bit('', hearts, left ? 8 : 94, 24 + k * 5 % 14, 6 + k % 3 * 2, [{ ...pose(0, 0, 0, .2), opacity: 0 }, { ...pose((left ? -1 : 1) * (3 + k), -12, 0, 1), opacity: 1, offset: .35 }, { ...pose((left ? -1 : 1) * (5 + k * 2), -32, 0, 1.1), opacity: 0 }], 1500, { after: 400 + k * 170, on: s.root }); }
+      return ms;
+    },
     'k-listen': (s) => {
-      const ms = Math.max(s.long('bird'), 2200);
+      const ms = s.film();
       s.sound('bird', 500); s.cry('صو صو', 500, 1800);
-      s.to(s.body, [pose(0), { ...pose(3, 0, 4), offset: .2 }, { ...pose(4, 0, 5), offset: .5 }, { ...pose(3, 0, 4), offset: .8 }, pose(0)], ms + 700);
-      s.bit('', ['feet', 'body', 'head'].map((p) => `<img src="${src(`a-bird-${p}`)}" alt="">`).join(''), 140, 12, 26, [{ ...pose(60, -30, 10), opacity: 1 }, { ...pose(0, 0, 0), opacity: 1, offset: .18 }, { ...pose(0, -3, -5), opacity: 1, offset: .34 }, { ...pose(0, 0, 5), opacity: 1, offset: .5 }, { ...pose(0, -3, -5), opacity: 1, offset: .66 }, { ...pose(0, 0, 0), opacity: 1, offset: .82 }, { ...pose(60, -30, 10), opacity: 1 }], ms + 700, { high: 39, on: s.root, css: 'z-index:3', anim: { easing: 'ease-in-out' } });
+      s.bit('', ['feet', 'body', 'head'].map((p) => `<img src="${src(`a-bird-${p}`)}" alt="">`).join(''), 140, 12, 26, [{ ...pose(60, -30, 10), opacity: 1 }, { ...pose(0, 0, 0), opacity: 1, offset: .16 }, { ...pose(0, -3, -5), opacity: 1, offset: .32 }, { ...pose(0, 0, 5), opacity: 1, offset: .48 }, { ...pose(0, -3, -5), opacity: 1, offset: .64 }, { ...pose(0, 0, 0), opacity: 1, offset: .8 }, { ...pose(60, -30, 10), opacity: 1 }], ms, { high: 39, on: s.root, css: 'z-index:3', anim: { easing: 'ease-in-out' } });
       for (let k = 0; k < 5; k++) s.bit('', note, 122, 10, 8, [{ ...pose(0, 0, 0, .3), opacity: 0 }, { ...pose(-8, -5 + k % 2 * 6, -12, 1), opacity: 1, offset: .4 }, { ...pose(-22, 4, 10, .5), opacity: 0 }], 900, { after: 600 + k * 330, on: s.root, css: 'z-index:4' });
-      return ms + 750;
+      return ms;
     },
     'k-read': (s) => {
-      s.cry('كان يا ما كان', 0, 2600);
-      for (let k = 0; k < 3; k++) { s.sound('page', k * 700, 1 + k * .06); s.bit('page', '', 71, 50, 38, [{ transform: 'perspective(200em) skewY(-14deg) rotateY(0deg)', opacity: 1 }, { transform: 'perspective(200em) skewY(0deg) rotateY(-90deg) scaleY(1.12)', opacity: 1, offset: .5 }, { transform: 'perspective(200em) skewY(14deg) rotateY(-180deg)', opacity: 1 }], 620, { after: k * 700, high: 15, css: 'transform-origin:0 50%;left:53%;margin-left:0;z-index:1', on: s.body.querySelector('.cut') }); }
-      ['cat', 'rocket', 'lion', 'boat'].forEach((i, k) => { beside(s, i, 53, 46, 24, [{ ...pose(0, 6, 0, .1), opacity: 0 }, { ...pose((k - 1.5) * 14, -24, 0, .7), opacity: 1, offset: .35 }, { ...pose((k - 1.5) * 30, -34 - (k % 3 ? 14 : 0), (k - 1.5) * 8, 1), opacity: 1, offset: .75 }, { ...pose((k - 1.5) * 34, -44 - (k % 3 ? 14 : 0), 0, .8), opacity: 0 }], 2000, { after: 450 + k * 330, on: s.root, css: 'z-index:4' }); s.sound('pop', 600 + k * 330, 1 + k * .1); });
-      return 3600;
+      const ms = s.film();
+      s.cry('كان يا ما كان', 0, 2600); s.sound('page', 380); s.sound('page', 1780, 1.06);
+      // What the story is about rises beside her, never over her face.
+      ['cat', 'rocket', 'lion', 'boat'].forEach((i, k) => { const d = k % 2 ? 1 : -1; beside(s, i, 53 + d * 50, 44, 22, [{ ...pose(-d * 10, 10, 0, .15), opacity: 0 }, { ...pose(d * 5, -2, d * 6, .8), opacity: 1, offset: .3 }, { ...pose(d * 12, -22, d * -5, 1), opacity: 1, offset: .75 }, { ...pose(d * 14, -34, 0, .9), opacity: 0 }], 1700, { after: 550 + k * 330 + (k > 1 ? 350 : 0), on: s.root, css: 'z-index:4' }); s.sound('pop', 650 + k * 330 + (k > 1 ? 350 : 0), 1 + k * .1); });
+      return ms;
     },
     'k-kiss': (s) => {
-      const arm = s.part('arm');
-      if (arm) s.to(arm, [{ rotate: '0deg' }, { rotate: '5deg', offset: .2 }, { rotate: '-38deg', offset: .55 }, { rotate: '-34deg', offset: .75 }, { rotate: '0deg' }], 1600);
-      s.to(s.body, [pose(0), { ...pose(0, 0, 0, .98, 1.01), offset: .2 }, { ...pose(0, 1, 0, 1.03), offset: .5 }, pose(0)], 1600);
-      s.sound('kiss', 200); s.cry('مواه', 200, 1500);
-      s.bit('', hearts, 50, 27, 12, [{ ...pose(0, 0, 0, .1), opacity: 0 }, { ...pose(-6, 0, -10, .8), opacity: 1, offset: .15 }, { ...pose(-26, 2, 8, 2.2), opacity: 1, offset: .5 }, { ...pose(-10, 14, -6, 6), opacity: .9, offset: .82 }, { ...pose(-6, 16, 0, 9), opacity: 0 }], 2000, { after: 350, on: s.root, css: 'z-index:6' });
-      for (let k = 0; k < 6; k++) s.bit('', hearts, 45, 29, 6, [{ ...pose(0, 0, 0, .2), opacity: 0 }, { ...pose(-18 - k * 5, -12 + k * 6, 0, 1), opacity: 1, offset: .5 }, { ...pose(-30 - k * 6, -22 + k * 8, 0, .8), opacity: 0 }], 1300, { after: 500 + k * 90, on: s.root });
-      return 2400;
+      const ms = s.film();
+      s.sound('kiss', 520); s.cry('مواه', 480, 1500);
+      s.bit('', hearts, 36, 28, 9, [{ ...pose(0, 0, 0, .1), opacity: 0 }, { ...pose(-8, -1, -10, 1), opacity: 1, offset: .2 }, { ...pose(-30, -7, 8, 2), opacity: 1, offset: .7 }, { ...pose(-40, -12, -4, 2.6), opacity: 0 }], 1500, { after: 760, on: s.root, css: 'z-index:6' });
+      for (let k = 0; k < 6; k++) s.bit('', hearts, 26, 29, 5, [{ ...pose(0, 0, 0, .2), opacity: 0 }, { ...pose(-12 - k * 4, -10 + k * 5, 0, 1), opacity: 1, offset: .5 }, { ...pose(-22 - k * 5, -20 + k * 6, 0, .8), opacity: 0 }], 1200, { after: 900 + k * 90, on: s.root });
+      return ms;
     },
   };
   // Sounds each picture needs, to load them before the press.
-  const needs = { rabbit: ['boing', 'crunch'], turtle: ['step'], milk: ['gulp'], cup: ['pour', 'gulp'], spoon: ['spoon'], shoe: ['step'], bag: ['zip', 'pop'], toothbrush: ['teeth'], soap: ['soap', 'pop'], teddy: ['squeak'], umbrella: ['rain'], key: ['key'], train: ['train', 'chug'],
+  const needs = { monkey: ['monkey', 'crunch'], rabbit: ['boing', 'crunch'], turtle: ['step'], milk: ['gulp'], cup: ['pour', 'gulp'], spoon: ['spoon'], shoe: ['step'], bag: ['zip', 'pop'], toothbrush: ['teeth'], soap: ['soap', 'pop'], teddy: ['squeak'], umbrella: ['rain'], key: ['key'], train: ['train', 'chug'],
     'k-ball': ['kick'], 'k-eat': ['crunch'], 'k-teeth': ['teeth'], 'k-bubbles': ['blow', 'pop'], 'k-hug': ['squeak'], 'k-listen': ['bird'], 'k-read': ['page', 'pop'], 'k-kiss': ['kiss'] };
   for (const f of ['apple', 'banana', 'orange', 'strawberry', 'watermelon', 'grapes', 'carrot', 'bread']) needs[f] = ['crunch', 'pop'];
   for (const k in needs) if (needs[k].length) quiet[k] = quiet[k] || needs[k][0];
-  const ready = (name) => { const p = parts[name]; if (p && !p.whole) for (const f of ['base', ...p.parts.map((x) => x[0])]) new Image().src = src(`x-${name}-${f}`); };
+  const ready = (name) => { const p = parts[name]; if (films[name]) new Image().src = src(`f-${name}`); if (p) for (const f of [...(films[name] ? [] : ['base']), ...p.parts.map((x) => x[0])]) new Image().src = src(`x-${name}-${f}`); };
   window.acts = { mount, ready, needs: (name) => needs[name] || [name] };
 }
