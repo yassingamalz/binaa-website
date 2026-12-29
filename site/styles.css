@@ -308,6 +308,7 @@ body:has(#booking) .wa-float,body:has(#board) .wa-float{display:none}
 .board{position:relative;overflow:clip}.scene{display:grid;place-items:center}.big .scene{height:min(300px,42vh);margin-top:44px}.picks .scene{height:clamp(110px,17vw,190px)}
 .act,.act .body,.act .cut,.act .part,.act .cut img,.act .flesh{display:block;position:absolute;inset:0}.act{position:relative;inset:auto;z-index:0;pointer-events:none}
 .act img,.picks .act img{width:100%;height:100%;object-fit:fill;max-width:none}.act .cut{visibility:hidden}.live .cut{visibility:visible}.live .full{visibility:hidden}.act .base{z-index:1}
+.act .film{clip-path:inset(.6% .3% 0);display:block;position:absolute;overflow:hidden;visibility:hidden}.act .film img{position:absolute;left:0;top:0}.act .still{visibility:hidden}.live .film,.live .still{visibility:visible}
 .act .mouth{-webkit-mask-image:var(--m);mask-image:var(--m)}
 .act .bit{position:absolute;opacity:0;font-style:normal;z-index:3}.act .bit img,.act .bit svg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;overflow:visible}
 .act .cry{position:absolute;left:50%;bottom:calc(100% + 2px);z-index:-1;opacity:0;white-space:nowrap;visibility:visible;color:#fff;background:#b30873;border-radius:14px 26px;padding:0 18px 4px;font:800 clamp(20px,2.4vw,30px)/1.5 Baloo,Cairo,sans-serif}.picks .cry{font-size:18px;z-index:9;bottom:calc(100% - 6px)}
