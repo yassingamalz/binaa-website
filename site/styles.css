@@ -337,10 +337,9 @@ body:has(#booking) .wa-float,body:has(#board) .wa-float{display:none}
 
 /* sticker catalogue in the store */
 .sheets .wrap>div:not(.actions){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px;margin-top:32px}
-.sheets article{position:relative;color:#fff}.sheets .dark{color:var(--ink)}.sheets img{width:100%}
-.sheets h3{position:absolute;inset:42% 13% auto 14%;text-align:center;font:800 clamp(22px,2.3vw,32px)/1.4 Baloo,Cairo,sans-serif;margin:0}
-.sheets article p{position:absolute;inset:58% 15% auto 16%;text-align:center;font-size:clamp(14px,1.25vw,18px);font-weight:700;line-height:1.65}
-@media(max-width:960px){.sheets h3{inset-block:20vw auto;font-size:clamp(17px,4.6vw,34px)}.sheets article p{position:static;color:var(--ink);font-size:15px;padding:0 6px}}
+.sheets article{text-align:center;border:3px solid var(--blush);border-radius:16px 64px;overflow:hidden;padding-bottom:20px;background:#fff}.sheets img{width:100%}
+.sheets h3{font:800 clamp(20px,1.9vw,27px)/1.4 Baloo,Cairo,sans-serif;margin:0;color:var(--purple)}.sheets article p{margin:4px 0 0;padding:0 16px;font-size:16px;line-height:1.6}
+@media(max-width:960px){.sheets article p{font-size:14.5px;padding:0 10px}}
 @media(max-width:960px){.sheets .wrap>div:not(.actions){grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
 .packs .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:32px}
 .packs article{text-align:center;border:3px solid var(--blush);border-radius:16px 64px;overflow:hidden;padding-bottom:22px;background:#fff}
