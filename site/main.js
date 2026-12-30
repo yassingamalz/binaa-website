@@ -207,6 +207,27 @@
       }, 1100);
     };
   };
+  // pictures of the card boxes: swipe, or press the arrows
+  for (const box of document.querySelectorAll('.shots')) {
+    const all = [...box.children], pics = document.createElement('div'), dots = document.createElement('div');
+    let at = 0;
+    pics.className = 'pics'; dots.className = 'dots';
+    dots.innerHTML = all.map(() => '<i></i>').join('');
+    box.replaceWith(pics); pics.append(box);
+    const [back, next] = [['السابقة', '›', -1], ['التالية', '‹', 1]].map(([name, sign, step]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = sign; b.setAttribute('aria-label', `الصورة ${name}`);
+      b.addEventListener('click', () => box.scrollBy({ left: all[at + step].getBoundingClientRect().left - box.getBoundingClientRect().left, behavior: 'smooth' }));
+      pics.append(b); return b;
+    });
+    pics.after(dots);
+    const mark = () => {
+      at = Math.round(Math.abs(box.scrollLeft) / box.clientWidth) || 0;
+      [...dots.children].forEach((d, i) => d.classList.toggle('on', i === at));
+      back.disabled = at === 0; next.disabled = at === all.length - 1;
+    };
+    box.addEventListener('scroll', mark, { passive: true }); mark();
+  }
   if ($('#cards')) {
     const deal = () => memory($('#cards'), $('#found'), skills.map(([i, t]) => [`w-${i}`, t]));
     $('#again').addEventListener('click', deal);
