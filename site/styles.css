@@ -342,3 +342,14 @@ body:has(#booking) .wa-float,body:has(#board) .wa-float{display:none}
 .sheets article p{position:absolute;inset:58% 15% auto 16%;text-align:center;font-size:clamp(14px,1.25vw,18px);font-weight:700;line-height:1.65}
 @media(max-width:960px){.sheets h3{inset-block:20vw auto;font-size:clamp(17px,4.6vw,34px)}.sheets article p{position:static;color:var(--ink);font-size:15px;padding:0 6px}}
 @media(max-width:960px){.sheets .wrap>div:not(.actions){grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+.packs .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:32px}
+.packs article{text-align:center;border:3px solid var(--blush);border-radius:16px 64px;overflow:hidden;padding-bottom:22px;background:#fff}
+.packs .pics{position:relative}.shots{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.shots::-webkit-scrollbar{display:none}
+.shots img{flex:0 0 100%;width:100%;height:auto;aspect-ratio:1;object-fit:cover;scroll-snap-align:center}.shots:focus-visible{outline:4px solid var(--purple);outline-offset:-4px}
+.pics button{position:absolute;top:50%;translate:0 -50%;width:48px;height:48px;border:0;border-radius:50%;background:#fff;color:var(--purple);font:800 26px/1 Cairo,sans-serif;cursor:pointer;box-shadow:0 2px 10px #0003}
+.pics button{direction:ltr}.pics button:first-of-type{right:12px}.pics button:last-of-type{left:12px}.pics button:disabled{opacity:0;pointer-events:none}
+.dots{display:flex;justify-content:center;gap:8px;padding:12px 0 6px}.dots i{width:10px;height:10px;border-radius:50%;background:#d9c3e0}.dots i.on{background:var(--purple);width:26px;border-radius:5px}
+.packs h3{font:800 clamp(21px,2.1vw,29px)/1.4 Baloo,Cairo,sans-serif;margin:0;color:var(--purple)}
+.packs article p{margin:4px 0 12px;padding:0 16px;font-size:16px;line-height:1.6}.packs em{font-style:normal;font-weight:800;background:var(--blush);border-radius:8px 20px;padding:5px 18px}
+.packs .soon{margin-top:20px}
+@media(max-width:700px){.packs .grid{grid-template-columns:minmax(0,1fr);gap:18px}}
