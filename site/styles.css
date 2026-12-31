@@ -350,7 +350,7 @@ body:has(#booking) .wa-float,body:has(#board) .wa-float{display:none}
 .dots{display:flex;justify-content:center;gap:8px;padding:12px 0 6px}.dots i{width:10px;height:10px;border-radius:50%;background:#d9c3e0}.dots i.on{background:var(--purple);width:26px;border-radius:5px}
 .packs h3{font:800 clamp(21px,2.1vw,29px)/1.4 Baloo,Cairo,sans-serif;margin:0;color:var(--purple)}
 .packs article p{margin:4px 0 12px;padding:0 16px;font-size:16px;line-height:1.6}.packs article{position:relative}.packs em{position:absolute;top:18px;right:18px;z-index:1;font-style:normal;font-weight:800;font-size:17px;background:var(--purple);color:#fff;border-radius:8px 20px;padding:7px 18px}
-.packs .soon{margin-top:20px}
+.packs .soon{margin-top:20px}#puzzles .grid img{display:block;width:100%;height:auto;margin-bottom:14px}
 .packs .wide{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:center;margin-top:32px;padding-bottom:0}.packs .wide img{width:100%;height:auto}.packs .wide div{padding:24px 28px}.packs .wide p{padding:0;font-size:18px;margin-bottom:20px}.packs .wide em{right:auto;left:18px}
 @media(max-width:700px){.packs .wide{padding-top:66px;grid-template-columns:minmax(0,1fr)}.packs .wide div{padding:4px 18px 24px}}
 @media(max-width:700px){.packs .grid{grid-template-columns:minmax(0,1fr);gap:18px}}
